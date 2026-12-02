@@ -5,7 +5,6 @@ authors = ["gjf2a <ferrer@hendrix.edu>"]
 edition = "2024"
 description = "HashHistogram creates histograms with keys of any hashable data type. Features include rank ordering and mode."
 readme = "README.md"
-homepage = "https://github.com/gjf2a/hash_histogram"
 repository = "https://github.com/gjf2a/hash_histogram"
 license = "MIT OR Apache-2.0"
 keywords = ["histogram", "hash"]
@@ -14,13 +13,13 @@ categories = ["data-structures"]
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
 [dependencies]
-serde = { version = "1.0.228", features = ["derive"] }
-serde_json = "1.0.149"
-trait-set = "0.3"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+trait-set = "0.5.0"
 num = "0.4.3"
 rand = "0.10.0"
 
 [dev-dependencies]
 assert_float_eq = "1.2.0"
-rust_decimal = "1.4.0"
+rust_decimal = "1.43.0"
 rust_decimal_macros = "1.40.0"

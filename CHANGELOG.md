@@ -1,3 +1,6 @@
+# New version
+* Updated several dependencies
+
 # 0.14.0
 * Added `pick_random_key()`.
 
