@@ -45,6 +45,37 @@
 //! for (s, count) in [("a", 5), ("b", 7), ("c", 11), ("d", 5)].iter() {
 //!     assert_eq!(h.count(s), *count);
 //! }
+//!
+//! // Decrementing counts
+//! assert_eq!(h.count(&"a"), 5);
+//! h.dec(&"a");
+//! assert_eq!(h.count(&"a"), 4);
+//!
+//! assert_eq!(h.count(&"c"), 11);
+//! h.dec_by(&"c", 3);
+//! assert_eq!(h.count(&"c"), 8);
+//!
+//! assert_eq!(h.count(&"a"), 4);
+//! h.dec_by(&"a", 4);
+//! assert_eq!(h.count(&"a"), 0);
+//!
+//! // If a decrement exceeds the available count, it drops to zero.
+//! assert_eq!(h.count(&"b"), 7);
+//! h.dec_by(&"b", 8);
+//! assert_eq!(h.count(&"b"), 0);
+//!
+//! // Items whose counts reach zero are removed from the histogram.
+//! let ranked = h.ranking_with_counts();
+//! let expected = [("c", 8), ("d", 5)];
+//! for ((r, c), (er, ec)) in ranked.iter().zip(expected.iter()) {
+//!     assert_eq!(r, er);
+//!     assert_eq!(c, ec);
+//! }
+//! 
+//! // Use dec_checked() and dec_by_checked() to get a `Result` that indicates
+//! // when a decrement exceeds the available capacity.
+//! let error = h.dec_by_checked(&"d", 6).unwrap_err();
+//! assert_eq!(error.to_string(), "Error: decrement 6 too large for count 5");
 //! ```
 //!
 //! Counts can be of any numerical type, including floating-point values.
@@ -201,7 +232,7 @@ use trait_set::trait_set;
 
 trait_set! {
     pub trait KeyType = Debug + Hash + Clone + Eq;
-    pub trait CounterType = Copy + Clone + One + Zero + AddAssign + SubAssign + PartialOrd + Sum + Default;
+    pub trait CounterType = Copy + Clone + One + Zero + AddAssign + SubAssign + PartialOrd + Sum + Default + Display;
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, Eq, PartialEq)]
@@ -258,6 +289,30 @@ impl<T: KeyType, C: CounterType> HashHistogram<T, C> {
         }
     }
 
+    pub fn dec_checked(&mut self, item: &T) -> anyhow::Result<C> {
+        self.dec_by_checked(item, C::one())
+    }
+
+    pub fn dec_by_checked(&mut self, item: &T, decrement: C) -> anyhow::Result<C> {
+        match self.histogram.get_mut(item) {
+            None => anyhow::bail!("Error: item not present"),
+            Some(count) => {
+                if decrement == *count {
+                    self.histogram.remove(item);
+                    Ok(C::zero())
+                } else if decrement > *count {
+                    anyhow::bail!(
+                        "Error: decrement {decrement} too large for count {}",
+                        *count
+                    );
+                } else {
+                    *count -= decrement;
+                    Ok(*count)
+                }
+            }
+        }
+    }
+
     pub fn count(&self, item: &T) -> C {
         *self.histogram.get(item).unwrap_or(&num::zero())
     }
@@ -304,7 +359,10 @@ impl<T: KeyType, C: CounterType> HashHistogram<T, C> {
 
 impl<T: KeyType + Ord, C: CounterType> HashHistogram<T, C> {
     pub fn ordered_by_key(&self) -> Vec<(T, C)> {
-        let mut ordered = self.iter().map(|(k, c)| (k.clone(), *c)).collect::<Vec<_>>();
+        let mut ordered = self
+            .iter()
+            .map(|(k, c)| (k.clone(), *c))
+            .collect::<Vec<_>>();
         ordered.sort_by(|(k1, _), (k2, _)| k1.cmp(k2));
         ordered
     }

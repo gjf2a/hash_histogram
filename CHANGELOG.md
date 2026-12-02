@@ -1,5 +1,9 @@
-# New version
+# 0.15.0
 * Updated several dependencies
+* `CounterType` now requires `Display` and `SubAssign` traits.
+* Added `ordered_by_key()`.
+* Added `dec()`, `dec_by()`, `dec_checked()`, and `dec_by_checked()`.
+* `bump()` and `bump_by()` now return the updated count.
 
 # 0.14.0
 * Added `pick_random_key()`.
