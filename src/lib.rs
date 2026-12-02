@@ -281,6 +281,14 @@ impl<T: KeyType, C: CounterType> HashHistogram<T, C> {
     }
 }
 
+impl<T: KeyType + Ord, C: CounterType> HashHistogram<T, C> {
+    pub fn ordered_by_key(&self) -> Vec<(T, C)> {
+        let mut ordered = self.iter().map(|(k, c)| (k.clone(), *c)).collect::<Vec<_>>();
+        ordered.sort_by(|(k1, _), (k2, _)| k1.cmp(k2));
+        ordered
+    }
+}
+
 impl<T: KeyType, C: CounterType> AddAssign<&HashHistogram<T, C>> for HashHistogram<T, C> {
     fn add_assign(&mut self, rhs: &HashHistogram<T, C>) {
         for (key, count) in rhs.histogram.iter() {
@@ -301,14 +309,12 @@ impl<T: KeyType, C: CounterType + Div<Output = C>> HashHistogram<T, C> {
     }
 }
 
-impl<T: KeyType + std::cmp::Ord + fmt::Display, C: CounterType + fmt::Display> fmt::Display
+impl<T: KeyType + Ord + fmt::Display, C: CounterType + fmt::Display> fmt::Display
     for HashHistogram<T, C>
 {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let mut in_order: Vec<T> = self.iter().map(|(k, _)| k).cloned().collect();
-        in_order.sort();
-        for label in in_order {
-            write!(f, "{}:{}; ", label, self.count(&label))?;
+        for (label, count) in self.ordered_by_key() {
+            write!(f, "{label}:{count}; ")?;
         }
         Ok(())
     }
