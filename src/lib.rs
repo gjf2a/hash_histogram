@@ -177,12 +177,12 @@ use std::collections::{HashMap, HashSet};
 use std::fmt::Debug;
 use std::hash::Hash;
 use std::iter::Sum;
-use std::ops::{AddAssign, Div};
+use std::ops::{AddAssign, Div, SubAssign};
 use trait_set::trait_set;
 
 trait_set! {
     pub trait KeyType = Debug + Hash + Clone + Eq;
-    pub trait CounterType = Copy + Clone + One + Zero + AddAssign + PartialOrd + Sum + Default;
+    pub trait CounterType = Copy + Clone + One + Zero + AddAssign + SubAssign + PartialOrd + Sum + Default;
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, Eq, PartialEq)]
@@ -203,19 +203,40 @@ impl<T: KeyType, C: CounterType> HashHistogram<T, C> {
         HashHistogram::default()
     }
 
-    pub fn bump(&mut self, item: &T) {
-        self.bump_by(item, num::one());
+    pub fn bump(&mut self, item: &T) -> C {
+        self.bump_by(item, num::one())
     }
 
-    pub fn bump_by(&mut self, item: &T, increment: C) {
+    pub fn bump_by(&mut self, item: &T, increment: C) -> C {
         match self.histogram.get_mut(item) {
             None => {
                 self.histogram.insert(item.clone(), increment);
+                increment
             }
             Some(count) => {
                 *count += increment;
+                *count
             }
-        };
+        }
+    }
+
+    pub fn dec(&mut self, item: &T) -> C {
+        self.dec_by(item, C::one())
+    }
+
+    pub fn dec_by(&mut self, item: &T, decrement: C) -> C {
+        match self.histogram.get_mut(item) {
+            None => C::zero(),
+            Some(count) => {
+                if decrement >= *count {
+                    self.histogram.remove(item);
+                    C::zero()
+                } else {
+                    *count -= decrement;
+                    *count
+                }
+            }
+        }
     }
 
     pub fn len(&self) -> usize {
