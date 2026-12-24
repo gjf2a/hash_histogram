@@ -4,7 +4,8 @@
 //!
 //! ```
 //! use hash_histogram::HashHistogram;
-//!
+//! use std::cmp::Ordering;
+//! 
 //! // Record and inspect histogram counts.
 //!
 //! let mut h = HashHistogram::new();
@@ -27,7 +28,17 @@
 //! let mut counts: Vec<usize> = h.counts().collect();
 //! counts.sort();
 //! assert_eq!(counts, vec![1, 3, 4]);
-//!
+//! 
+//! // Obtain portion rather than count
+//! for (s, p) in [("a", 0.375), ("b", 0.5), ("c", 0.125)].iter() {
+//!     assert_eq!(h.portion(s), *p);
+//! }
+//! 
+//! // Iterating over portions
+//! let mut portions: Vec<f64> = h.portions().collect();
+//! portions.sort_by(|a, b| a.partial_cmp(b).unwrap_or(Ordering::Equal));
+//! assert_eq!(portions, vec![0.125, 0.375, 0.5]);
+//! 
 //! // Ranked ordering
 //! assert_eq!(h.ranking(), vec!["b", "a", "c"]);
 //!
@@ -36,6 +47,9 @@
 //!
 //! // Mode
 //! assert_eq!(h.mode(), Some("b"));
+//! 
+//! // Gini Coefficient
+//! assert_eq!(h.gini(), 0.59375);
 //!
 //! // Incrementing larger counts
 //! for (s, count) in [("a", 2), ("b", 3), ("c", 10), ("d", 5)].iter() {
@@ -200,8 +214,7 @@
 //!
 //! h1 += &h2;
 //! assert_eq!(h1.ranking_with_counts(), vec![("d", 5), ("b", 4), ("c", 3), ("e", 2), ("a", 1)]);
-//! ```
-//!
+//! ``` 
 
 //    Copyright 2021-2026, Gabriel J. Ferrer
 //
@@ -229,10 +242,11 @@ use std::hash::Hash;
 use std::iter::Sum;
 use std::ops::{AddAssign, Div, SubAssign};
 use trait_set::trait_set;
+use num_traits::cast::ToPrimitive;
 
 trait_set! {
     pub trait KeyType = Debug + Hash + Clone + Eq;
-    pub trait CounterType = Copy + Clone + One + Zero + AddAssign + SubAssign + PartialOrd + Sum + Default + Display;
+    pub trait CounterType = Copy + Clone + One + Zero + AddAssign + SubAssign + PartialOrd + Sum + Default + Display + ToPrimitive;
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, Eq, PartialEq)]
@@ -317,6 +331,10 @@ impl<T: KeyType, C: CounterType> HashHistogram<T, C> {
         *self.histogram.get(item).unwrap_or(&num::zero())
     }
 
+    pub fn portion(&self, item: &T) -> f64 {
+        self.count(item).to_f64().unwrap() / self.total_count().to_f64().unwrap()
+    }
+
     pub fn len(&self) -> usize {
         self.histogram.len()
     }
@@ -327,6 +345,10 @@ impl<T: KeyType, C: CounterType> HashHistogram<T, C> {
 
     pub fn counts(&self) -> impl Iterator<Item = C> + '_ {
         self.iter().map(|(_, c)| c).copied()
+    }
+
+    pub fn portions(&self) -> impl Iterator<Item = f64> + '_ {
+        self.iter().map(|(_, c)| c.to_f64().unwrap() / self.total_count().to_f64().unwrap())
     }
 
     pub fn all_labels(&self) -> HashSet<T> {
@@ -354,6 +376,10 @@ impl<T: KeyType, C: CounterType> HashHistogram<T, C> {
 
     pub fn total_count(&self) -> C {
         self.iter().map(|(_, value)| value).copied().sum::<C>()
+    }
+
+    pub fn gini(&self) -> f64 {
+        1.0 - self.portions().map(|p| p.powf(2.0)).sum::<f64>()
     }
 }
 

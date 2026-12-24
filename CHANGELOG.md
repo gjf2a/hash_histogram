@@ -1,3 +1,8 @@
+# 0.16.0
+* Added portion and Gini coefficient calculation
+* CounterType now requires `num_traits::cast::ToPrimitive`
+* Updated several dependencies to latest minor versions
+
 # 0.15.0
 * Updated several dependencies
 * `CounterType` now requires `Display` and `SubAssign` traits.
